@@ -1,4 +1,5 @@
-﻿name: Reusable Node.js CI
+﻿
+name: Reusable Node.js CI
 
 on:
   workflow_call:
@@ -9,17 +10,41 @@ on:
         type: string
         default: "22"
 
-permissions:
-  contents: read
+    secrets:
+      CI_TOKEN:
+        description: Token passed from the application repository
+        required: true
+
+    outputs:
+      test-result:
+        description: Result of Node.js CI execution
+        value: ${{ jobs.nodejs-ci.outputs.test-result }}
 
 jobs:
   nodejs-ci:
     name: Node.js Lint and Test
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+
+    outputs:
+      test-result: ${{ steps.result.outputs.test-result }}
+
     steps:
-      - name: Checkout application code
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify CI token
+        env:
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          if [ -n "$CI_TOKEN" ]; then
+            echo "CI_TOKEN received successfully"
+          else
+            echo "CI_TOKEN was not provided"
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -33,5 +58,21 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run Jest
-        run: npm test
+      - name: Run Jest tests
+        id: tests
+        continue-on-error: true
+        run: npm test -- --runInBand
+
+      - name: Set test result
+        id: result
+        if: always()
+        run: |
+          if [ "${{ steps.tests.outcome }}" = "success" ]; then
+            echo "test-result=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "test-result=failure" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check test result
+        if: always() && steps.tests.outcome != 'success'
+        run: exit 1
