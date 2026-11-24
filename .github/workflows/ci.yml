@@ -1,0 +1,134 @@
+
+name: Shared Application CI
+
+on:
+  workflow_call:
+    inputs:
+      app-type:
+        description: "Application type: python or node"
+        required: true
+        type: string
+
+      python-version:
+        description: Python version to use
+        required: false
+        type: string
+        default: "3.12"
+
+      node-version:
+        description: Node.js version to use
+        required: false
+        type: string
+        default: "22"
+
+    secrets:
+      CI_TOKEN:
+        description: Token passed from the application repository
+        required: true
+
+    outputs:
+      test-result:
+        description: Result of application CI execution
+        value: ${{ jobs.ci.outputs.test-result }}
+
+jobs:
+  ci:
+    name: Application Lint and Test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    outputs:
+      test-result: ${{ steps.result.outputs.test-result }}
+
+    steps:
+      - name: Validate application type
+        run: |
+          if [[ "${{ inputs.app-type }}" != "python" && "${{ inputs.app-type }}" != "node" ]]; then
+            echo "Unsupported application type: ${{ inputs.app-type }}"
+            exit 1
+          fi
+
+      - name: Checkout application repository
+        uses: actions/checkout@v4
+
+      - name: Verify CI token
+        env:
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          if [ -n "$CI_TOKEN" ]; then
+            echo "CI_TOKEN received successfully"
+          else
+            echo "CI_TOKEN was not provided"
+            exit 1
+          fi
+
+      # Python configuration
+      - name: Set up Python
+        if: inputs.app-type == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install Python dependencies
+        if: inputs.app-type == 'python'
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+          pip install ruff pytest
+
+      - name: Run Ruff lint
+        if: inputs.app-type == 'python'
+        run: ruff check .
+
+      # Node.js configuration
+      - name: Set up Node.js
+        if: inputs.app-type == 'node'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+
+      - name: Install Node.js dependencies
+        if: inputs.app-type == 'node'
+        run: npm ci
+
+      - name: Run ESLint
+        if: inputs.app-type == 'node'
+        run: npm run lint
+
+      # Application tests
+      - name: Run Python tests
+        id: python-tests
+        if: inputs.app-type == 'python'
+        continue-on-error: true
+        run: python -m pytest -v
+
+      - name: Run Node.js tests
+        id: node-tests
+        if: inputs.app-type == 'node'
+        continue-on-error: true
+        run: npm test -- --runInBand
+
+      # Capture test result
+      - name: Set test result
+        id: result
+        if: always()
+        env:
+          PYTHON_RESULT: ${{ steps.python-tests.outcome }}
+          NODE_RESULT: ${{ steps.node-tests.outcome }}
+        run: |
+          if [[ "${{ inputs.app-type }}" == "python" && "$PYTHON_RESULT" == "success" ]]; then
+            echo "test-result=success" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ inputs.app-type }}" == "node" && "$NODE_RESULT" == "success" ]]; then
+            echo "test-result=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "test-result=failure" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check test result
+        if: always() && steps.result.outputs.test-result != 'success'
+        run: exit 1
