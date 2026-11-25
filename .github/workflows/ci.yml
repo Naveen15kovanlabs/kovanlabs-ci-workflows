@@ -21,6 +21,12 @@ on:
         type: string
         default: "22"
 
+      show-ci-summary:
+        description: Display a CI execution summary
+        required: false
+        type: boolean
+        default: true
+
     secrets:
       CI_TOKEN:
         description: Token passed from the application repository
@@ -132,3 +138,17 @@ jobs:
       - name: Check test result
         if: always() && steps.result.outputs.test-result != 'success'
         run: exit 1
+
+      # Optional CI summary
+      - name: Display CI summary
+        if: always() && inputs.show-ci-summary
+        env:
+          TEST_RESULT: ${{ steps.result.outputs.test-result }}
+          APP_TYPE: ${{ inputs.app-type }}
+        run: |
+          {
+            echo "## CI Execution Summary"
+            echo ""
+            echo "- Application type: $APP_TYPE"
+            echo "- Test result: $TEST_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
