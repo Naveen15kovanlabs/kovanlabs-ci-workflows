@@ -4,7 +4,7 @@ name: Shared Application CI
 on:
   workflow_call:
     inputs:
-      app-type:
+      application-type:
         description: "Application type: python or node"
         required: true
         type: string
@@ -51,8 +51,8 @@ jobs:
     steps:
       - name: Validate application type
         run: |
-          if [[ "${{ inputs.app-type }}" != "python" && "${{ inputs.app-type }}" != "node" ]]; then
-            echo "Unsupported application type: ${{ inputs.app-type }}"
+          if [[ "${{ inputs.application-type }}" != "python" && "${{ inputs.application-type }}" != "node" ]]; then
+            echo "Unsupported application type: ${{ inputs.application-type }}"
             exit 1
           fi
 
@@ -72,13 +72,13 @@ jobs:
 
       # Python configuration
       - name: Set up Python
-        if: inputs.app-type == 'python'
+        if: inputs.application-type == 'python'
         uses: actions/setup-python@v5
         with:
           python-version: ${{ inputs.python-version }}
 
       - name: Install Python dependencies
-        if: inputs.app-type == 'python'
+        if: inputs.application-type == 'python'
         run: |
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
@@ -87,35 +87,35 @@ jobs:
           pip install ruff pytest
 
       - name: Run Ruff lint
-        if: inputs.app-type == 'python'
+        if: inputs.application-type == 'python'
         run: ruff check .
 
       # Node.js configuration
       - name: Set up Node.js
-        if: inputs.app-type == 'node'
+        if: inputs.application-type == 'node'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
 
       - name: Install Node.js dependencies
-        if: inputs.app-type == 'node'
+        if: inputs.application-type == 'node'
         run: npm ci
 
       - name: Run ESLint
-        if: inputs.app-type == 'node'
+        if: inputs.application-type == 'node'
         run: npm run lint
 
       # Application tests
       - name: Run Python tests
         id: python-tests
-        if: inputs.app-type == 'python'
+        if: inputs.application-type == 'python'
         continue-on-error: true
         run: python -m pytest -v
 
       - name: Run Node.js tests
         id: node-tests
-        if: inputs.app-type == 'node'
+        if: inputs.application-type == 'node'
         continue-on-error: true
         run: npm test -- --runInBand
 
@@ -127,9 +127,9 @@ jobs:
           PYTHON_RESULT: ${{ steps.python-tests.outcome }}
           NODE_RESULT: ${{ steps.node-tests.outcome }}
         run: |
-          if [[ "${{ inputs.app-type }}" == "python" && "$PYTHON_RESULT" == "success" ]]; then
+          if [[ "${{ inputs.application-type }}" == "python" && "$PYTHON_RESULT" == "success" ]]; then
             echo "test-result=success" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ inputs.app-type }}" == "node" && "$NODE_RESULT" == "success" ]]; then
+          elif [[ "${{ inputs.application-type }}" == "node" && "$NODE_RESULT" == "success" ]]; then
             echo "test-result=success" >> "$GITHUB_OUTPUT"
           else
             echo "test-result=failure" >> "$GITHUB_OUTPUT"
@@ -144,7 +144,7 @@ jobs:
         if: always() && inputs.show-ci-summary
         env:
           TEST_RESULT: ${{ steps.result.outputs.test-result }}
-          APP_TYPE: ${{ inputs.app-type }}
+          APP_TYPE: ${{ inputs.application-type }}
         run: |
           {
             echo "## CI Execution Summary"
