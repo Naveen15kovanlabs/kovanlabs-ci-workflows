@@ -1,0 +1,26 @@
+
+name: Common CI Setup
+description: Checkout the application repository and verify CI token
+
+inputs:
+  ci-token:
+    description: CI token passed from the application repository
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout application repository
+      uses: actions/checkout@v4
+
+    - name: Verify CI token
+      shell: bash
+      env:
+        CI_TOKEN: ${{ inputs.ci-token }}
+      run: |
+        if [ -n "$CI_TOKEN" ]; then
+          echo "CI_TOKEN received successfully"
+        else
+          echo "CI_TOKEN was not provided"
+          exit 1
+        fi

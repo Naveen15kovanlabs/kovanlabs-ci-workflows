@@ -1,4 +1,3 @@
-
 name: Shared Application CI
 
 on:
@@ -56,19 +55,10 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout application repository
-        uses: actions/checkout@v4
-
-      - name: Verify CI token
-        env:
-          CI_TOKEN: ${{ secrets.CI_TOKEN }}
-        run: |
-          if [ -n "$CI_TOKEN" ]; then
-            echo "CI_TOKEN received successfully"
-          else
-            echo "CI_TOKEN was not provided"
-            exit 1
-          fi
+      - name: Common CI Setup
+        uses: Naveen15kovanlabs/kovanlabs-ci-workflows/.github/actions/common-setup@v2.1.0
+        with:
+          ci-token: ${{ secrets.CI_TOKEN }}
 
       # Python configuration
       - name: Set up Python
